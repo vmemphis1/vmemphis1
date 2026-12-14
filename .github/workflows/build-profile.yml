@@ -1,0 +1,48 @@
+# Rebuilds the animated images in assets/ whenever profile.yml or the build script changes.
+name: Rebuild profile images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - profile.yml
+      - scripts/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-profile
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+
+      - name: Install
+        run: npm ci --prefix scripts
+
+      - name: Build images
+        run: node scripts/build.mjs
+
+      - name: Commit changed images
+        run: |
+          if [ -z "$(git status --porcelain assets)" ]; then
+            echo "Images are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets
+          git commit -m "Rebuild profile images"
+          git push
