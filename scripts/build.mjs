@@ -46,22 +46,6 @@ function random(seed) {
   };
 }
 
-// A SMIL animation that jumps between values at given times and repeats forever.
-function discrete(attr, frames, T) {
-  const byTime = [];
-  for (const fr of frames) {
-    const t = Math.min(Math.max(fr.t, 0), T - 0.001);
-    const last = byTime[byTime.length - 1];
-    if (last && Math.abs(last.t - t) < 0.0005) last.v = fr.v;
-    else byTime.push({ t, v: fr.v });
-  }
-  const out = byTime.filter((fr, i) => i === 0 || String(fr.v) !== String(byTime[i - 1].v));
-  if (out[0].t !== 0) throw new Error(`Animation of ${attr} must start at time 0`);
-  const keyTimes = out.map((fr) => (fr.t / T).toFixed(5)).join(';');
-  const values = out.map((fr) => (typeof fr.v === 'number' ? f(fr.v) : fr.v)).join(';');
-  return `<animate attributeName="${attr}" dur="${f(T)}s" repeatCount="indefinite" calcMode="discrete" keyTimes="${keyTimes}" values="${values}"/>`;
-}
-
 // Smooth curve through points (Catmull-Rom converted to cubic Béziers).
 function smoothPath(pts, move = 'M') {
   let d = `${move}${f(pts[0][0])} ${f(pts[0][1])}`;
@@ -75,17 +59,6 @@ function smoothPath(pts, move = 'M') {
     d += `C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(p2[0])} ${f(p2[1])}`;
   }
   return d;
-}
-
-// Typing times for a string: a human-ish rhythm that is the same on every build.
-function typingTimes(text, start, rand, base = 0.075) {
-  const times = [];
-  let t = start;
-  for (const ch of text) {
-    t += base * (0.55 + rand() * 0.9) + (ch === ' ' ? 0.04 : 0);
-    times.push(t);
-  }
-  return times;
 }
 
 function svgDoc({ width, height, label, style, defs = '', body }) {
@@ -148,18 +121,14 @@ const card = (w, h, id) => `
 const border = (w, h) =>
   `<rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="19.5" fill="none" stroke="#ffffff" stroke-opacity="0.09"/>`;
 
-// The ">" style prompt drawn as a shape, so it looks identical everywhere.
-const chevron = (x, y, size, color, width = 2.4) =>
-  `<path d="M${f(x)} ${f(y - size * 0.72)}L${f(x + size * 0.42)} ${f(y - size * 0.36)}L${f(x)} ${f(y)}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-
-function stars(rand, count, w, h, { twinkleShare = 0.45 } = {}) {
+function stars(rand, count, w, h) {
   let out = '';
   for (let i = 0; i < count; i++) {
     const x = rand() * w;
     const y = Math.pow(rand(), 1.4) * h;
     const r = 0.5 + Math.pow(rand(), 3) * 1.4;
     const o = 0.35 + rand() * 0.65;
-    if (rand() < twinkleShare) {
+    if (rand() < 0.45) {
       const dur = 2.2 + rand() * 3.5;
       const delay = -rand() * dur;
       out += `<circle class="tw" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill-opacity="${f(o)}" style="animation-duration:${f(dur)}s;animation-delay:${f(delay)}s"/>`;
@@ -180,46 +149,8 @@ async function banner(profile) {
   const H = 300;
   const rand = random(7);
   const name = profile.name;
-  const lines = profile.taglines;
-
-  // Typing line under the name.
-  const fs = 22;
-  const cw = fs * 0.6;
-  const baseY = 202;
-  const chevW = 1.6 * cw;
-
-  const segments = [];
-  let t = 0.6;
-  for (const text of lines) {
-    const typed = typingTimes(text, t, rand, 0.07);
-    const typedEnd = typed[typed.length - 1];
-    const holdEnd = typedEnd + 2.2;
-    const deleted = [...text].map((_, i) => holdEnd + (i + 1) * 0.028);
-    const end = deleted[deleted.length - 1] + 0.45;
-    segments.push({ text, start: t, typed, holdEnd, deleted, end });
-    t = end;
-  }
-  const T = t;
-
-  let typing = '';
-  let clips = '';
-  segments.forEach((seg, i) => {
-    const n = [...seg.text].length;
-    const textW = n * cw;
-    const x0 = W / 2 - (chevW + textW) / 2;
-    const tx = x0 + chevW;
-    const widths = [{ t: 0, v: 0 }];
-    seg.typed.forEach((tt, k) => widths.push({ t: tt, v: (k + 1) * cw }));
-    seg.deleted.forEach((tt, k) => widths.push({ t: tt, v: (n - k - 1) * cw }));
-    const visible = [{ t: 0, v: 0 }, { t: seg.start, v: 1 }, { t: seg.end, v: 0 }];
-
-    clips += `<clipPath id="type${i}"><rect x="${f(tx)}" y="${baseY - fs}" height="${fs * 1.5}" width="0">${discrete('width', widths, T)}</rect></clipPath>`;
-    typing += `<g opacity="0">${discrete('opacity', visible, T)}
-${chevron(x0 + 2, baseY - 2, fs * 0.82, C.teal)}
-<text x="${f(tx)}" y="${baseY}" class="tag" textLength="${f(textW)}" lengthAdjust="spacing" clip-path="url(#type${i})">${esc(seg.text)}</text>
-<rect class="caret" x="${f(tx)}" y="${baseY - fs + 1}" width="2.5" height="${fs + 3}" rx="1" fill="${C.teal}">${discrete('x', widths.map((w) => ({ t: w.t, v: tx + w.v + 2 })), T)}</rect>
-</g>`;
-  });
+  // Baseline that puts the letters in the middle of the banner.
+  const nameY = 178;
 
   // Aurora ribbons that slowly change shape.
   const ribbons = [
@@ -293,11 +224,7 @@ ${chevron(x0 + 2, baseY - 2, fs * 0.82, C.teal)}
 
   const style = `
 ${await fontFaces('ProfileSans', 'inter', 800, name)}
-${await fontFaces('ProfileMono', 'jetbrains-mono', 500, lines.join(''))}
 .name { font-family: ${SANS}; font-weight: 800; font-size: 80px; letter-spacing: -2px; }
-.tag { font-family: ${MONO}; font-weight: 500; font-size: ${fs}px; fill: #d5dcef; white-space: pre; }
-.caret { animation: blink 1.05s step-end infinite; }
-@keyframes blink { 50% { opacity: 0; } }
 .shoot { opacity: 0; animation: shoot 11s linear infinite; }
 @keyframes shoot { 0% { transform: translateX(0); opacity: 0; } 1.5% { opacity: 1; } 8% { transform: translateX(-420px); opacity: 0; } 100% { transform: translateX(-420px); opacity: 0; } }
 .breathe { animation: breathe 9s ease-in-out infinite; }
@@ -339,8 +266,7 @@ ${auroraDefs}
 <linearGradient id="ridgeLine" x1="0" y1="0" x2="1" y2="0">
 <stop offset="0" stop-color="${C.teal}" stop-opacity="0"/><stop offset="0.3" stop-color="${C.teal}" stop-opacity="0.55"/>
 <stop offset="0.7" stop-color="${C.violet}" stop-opacity="0.55"/><stop offset="1" stop-color="${C.violet}" stop-opacity="0"/>
-</linearGradient>
-${clips}`;
+</linearGradient>`;
 
   const body = `<g clip-path="url(#cardB)">
 <rect width="${W}" height="${H}" fill="url(#sky)"/>
@@ -352,136 +278,12 @@ ${shooting(520, 22, 14, -9)}
 <path d="${fill(far)}" fill="url(#farFill)"/>
 <path d="${smoothPath(far)}" fill="none" stroke="url(#ridgeLine)" stroke-width="1.2"/>
 <path d="${fill(near)}" fill="#060813"/>
-<text x="${W / 2}" y="148" text-anchor="middle" class="name" fill="${C.violet}" opacity="0.45" filter="url(#nameGlow)">${esc(name)}</text>
-<text x="${W / 2}" y="148" text-anchor="middle" class="name" fill="url(#nameGrad)">${esc(name)}</text>
-${typing}
+<text x="${W / 2}" y="${nameY}" text-anchor="middle" class="name" fill="${C.violet}" opacity="0.45" filter="url(#nameGlow)">${esc(name)}</text>
+<text x="${W / 2}" y="${nameY}" text-anchor="middle" class="name" fill="url(#nameGrad)">${esc(name)}</text>
 </g>
 ${border(W, H)}`;
 
-  return svgDoc({ width: W, height: H, label: `${name}: ${lines.join(', ')}`, style, defs, body });
-}
-
-// ---------------------------------------------------------------- terminal
-
-async function terminal(profile) {
-  const { title, steps } = profile.terminal;
-  const rand = random(21);
-  const fs = 17;
-  const cw = fs * 0.6;
-  const lh = 31;
-  const x0 = 34;
-  const top = 50;
-  const firstY = top + 36;
-  const cmdX = x0 + 4 * cw;
-  const palette = [C.sky, C.violet, C.teal, C.pink, C.green];
-
-  // Lay out every line and work out when it appears.
-  const rows = [];
-  const caret = []; // { t, x, y, on }
-  let t = 0.5;
-  let y = firstY;
-  for (const step of steps) {
-    const run = String(step.run);
-    const appear = t;
-    caret.push({ t, x: cmdX, y, on: 1 });
-    t += 0.6;
-    const typed = typingTimes(run, t, rand, 0.08);
-    typed.forEach((tt, k) => caret.push({ t: tt, x: cmdX + (k + 1) * cw, y, on: 1 }));
-    rows.push({ kind: 'cmd', text: run, y, appear, typed });
-    t = typed[typed.length - 1] + 0.35;
-    caret.push({ t, x: cmdX, y, on: 0 });
-    y += lh;
-    (step.output || []).forEach((line, k) => {
-      rows.push({ kind: 'out', text: String(line), y, appear: t + k * 0.08, ls: run.startsWith('ls') });
-      y += lh;
-    });
-    t += (step.output || []).length * 0.08 + 0.6;
-  }
-  rows.push({ kind: 'cmd', text: '', y, appear: t, typed: [] });
-  caret.push({ t, x: cmdX, y, on: 1 });
-  const T = t + 5.5;
-  const reset = T - 0.4;
-  caret.push({ t: reset, x: cmdX, y, on: 0 });
-  const H = y + 34;
-
-  const visible = (appear) => discrete('opacity', [{ t: 0, v: 0 }, { t: appear, v: 1 }, { t: reset, v: 0 }], T);
-
-  let clips = '';
-  let content = '';
-  rows.forEach((row, i) => {
-    if (row.kind === 'cmd') {
-      let cmd = '';
-      if (row.text) {
-        const widths = [{ t: 0, v: 0 }, ...row.typed.map((tt, k) => ({ t: tt, v: (k + 1) * cw })), { t: reset, v: 0 }];
-        clips += `<clipPath id="cmd${i}"><rect x="${f(cmdX)}" y="${row.y - fs}" height="${fs * 1.6}" width="0">${discrete('width', widths, T)}</rect></clipPath>`;
-        cmd = `<text x="${f(cmdX)}" y="${row.y}" class="cmd" textLength="${f([...row.text].length * cw)}" lengthAdjust="spacing" clip-path="url(#cmd${i})">${esc(row.text)}</text>`;
-      }
-      content += `<g opacity="0">${visible(row.appear)}<text x="${x0}" y="${row.y}" class="path">~</text>${chevron(x0 + 2 * cw + 1, row.y - 1, fs * 0.78, C.teal, 2.2)}${cmd}</g>\n`;
-    } else {
-      let text = row.text;
-      let lead = '';
-      let tx = x0;
-      if (text.startsWith('● ')) {
-        text = text.slice(2);
-        tx = x0 + 2 * cw;
-        const cx = x0 + cw / 2;
-        const cy = row.y - fs * 0.33;
-        lead = `<circle class="pulse" cx="${f(cx)}" cy="${f(cy)}" r="5" fill="${C.green}" style="transform-origin:${f(cx)}px ${f(cy)}px"/><circle cx="${f(cx)}" cy="${f(cy)}" r="4.5" fill="${C.green}"/>`;
-      }
-      let inner = esc(text);
-      if (row.ls) {
-        let k = 0;
-        inner = text
-          .split(/(\s+)/)
-          .map((part) => (part.trim() ? `<tspan fill="${palette[k++ % palette.length]}">${esc(part)}</tspan>` : part))
-          .join('');
-      }
-      content += `<g opacity="0">${visible(row.appear)}${lead}<text x="${f(tx)}" y="${row.y}" class="out" xml:space="preserve">${inner}</text></g>\n`;
-    }
-  });
-
-  const caretEl = `<g class="caret"><rect width="${f(cw)}" height="${fs + 5}" rx="1.5" fill="${C.teal}" fill-opacity="0.85" x="${f(cmdX)}" y="${firstY - fs + 1}" opacity="0">
-${discrete('x', [{ t: 0, v: cmdX }, ...caret.map((c) => ({ t: c.t, v: c.x }))], T)}
-${discrete('y', [{ t: 0, v: firstY - fs + 1 }, ...caret.map((c) => ({ t: c.t, v: c.y - fs + 1 }))], T)}
-${discrete('opacity', [{ t: 0, v: 0 }, ...caret.map((c) => ({ t: c.t, v: c.on }))], T)}
-</rect></g>`;
-
-  const allText = [title, '~', ...steps.flatMap((s) => [s.run, ...(s.output || [])])].join('').replace(/● /g, '');
-
-  const style = `
-${await fontFaces('ProfileMono', 'jetbrains-mono', 500, allText)}
-text { font-family: ${MONO}; font-weight: 500; white-space: pre; }
-.title { font-size: 13px; fill: ${C.muted}; }
-.path { font-size: ${fs}px; fill: ${C.violet}; }
-.cmd { font-size: ${fs}px; fill: ${C.ink}; }
-.out { font-size: ${fs}px; fill: #aeb8d3; }
-.caret { animation: blink 1.05s step-end infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-.pulse { animation: pulse 2s ease-out infinite; }
-@keyframes pulse { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.8); opacity: 0; } }
-.glow { animation: drift 14s ease-in-out infinite alternate; }
-@keyframes drift { from { transform: translate(0, 0); } to { transform: translate(-120px, 30px); } }`;
-
-  const defs = `${card(W, H, 'cardT')}
-<linearGradient id="termBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1328"/><stop offset="1" stop-color="#080c1a"/></linearGradient>
-<radialGradient id="termGlowA" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${C.violet}" stop-opacity="0.18"/><stop offset="1" stop-color="${C.violet}" stop-opacity="0"/></radialGradient>
-<radialGradient id="termGlowB" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="${C.teal}" stop-opacity="0.12"/><stop offset="1" stop-color="${C.teal}" stop-opacity="0"/></radialGradient>
-${clips}`;
-
-  const body = `<g clip-path="url(#cardT)">
-<rect width="${W}" height="${H}" fill="url(#termBg)"/>
-<g class="glow"><ellipse cx="820" cy="120" rx="320" ry="200" fill="url(#termGlowA)"/><ellipse cx="980" cy="${H - 40}" rx="260" ry="160" fill="url(#termGlowB)"/></g>
-<rect width="${W}" height="${top}" fill="#ffffff" fill-opacity="0.025"/>
-<rect y="${top}" width="${W}" height="1" fill="#ffffff" fill-opacity="0.07"/>
-<circle cx="26" cy="${top / 2}" r="6.5" fill="#ff5f57"/><circle cx="48" cy="${top / 2}" r="6.5" fill="#febc2e"/><circle cx="70" cy="${top / 2}" r="6.5" fill="#28c840"/>
-<text x="${W / 2}" y="${top / 2 + 4.5}" text-anchor="middle" class="title">${esc(title)}</text>
-${content}
-${caretEl}
-</g>
-${border(W, H)}`;
-
-  const label = steps.map((s) => `$ ${s.run}\n${(s.output || []).join('\n')}`).join('\n');
-  return svgDoc({ width: W, height: H, label: `Terminal: ${label}`, style, defs, body });
+  return svgDoc({ width: W, height: H, label: name, style, defs, body });
 }
 
 // ---------------------------------------------------------------- stack
@@ -574,45 +376,6 @@ ${border(W, H)}`;
   return svgDoc({ width: W, height: H, label: `Tools I use: ${items.map((i) => i.name).join(', ')}`, style: fullStyle, defs, body: svgBody });
 }
 
-// ---------------------------------------------------------------- footer
-
-async function footer() {
-  const H = 110;
-  const rand = random(31);
-  const waves = [
-    { base: 58, amp: 9, L: 500, dur: 16, op: 0.22, dir: 1 },
-    { base: 68, amp: 11, L: 400, dur: 12, op: 0.32, dir: -1 },
-    { base: 80, amp: 8, L: 333.33, dur: 9, op: 0.55, dir: 1 },
-  ];
-  let style = '';
-  let body = '';
-  waves.forEach((wv, i) => {
-    const pts = [];
-    for (let x = -wv.L; x <= W + wv.L + 1; x += 12) {
-      pts.push(`${f(x)} ${f(wv.base + wv.amp * Math.sin((2 * Math.PI * x) / wv.L + i))}`);
-    }
-    const d = `M${pts.join('L')}L${f(W + wv.L)} ${H}L${f(-wv.L)} ${H}Z`;
-    style += `.wave${i} { animation: wave${i} ${wv.dur}s linear infinite; }
-@keyframes wave${i} { from { transform: translateX(0); } to { transform: translateX(${f(wv.dir * wv.L)}px); } }\n`;
-    body += `<path class="wave${i}" d="${d}" fill="url(#waveFill)" fill-opacity="${wv.op}"/>`;
-  });
-
-  const defs = `${card(W, H, 'cardF')}
-<linearGradient id="footBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#03050f"/><stop offset="1" stop-color="#120f38"/></linearGradient>
-<linearGradient id="waveFill" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${W}" y2="0">
-<stop offset="0" stop-color="${C.teal}"/><stop offset="0.5" stop-color="${C.violet}"/><stop offset="1" stop-color="${C.pink}"/>
-</linearGradient>`;
-
-  const svgBody = `<g clip-path="url(#cardF)">
-<rect width="${W}" height="${H}" fill="url(#footBg)"/>
-${stars(rand, 45, W, 60, { twinkleShare: 0.6 })}
-${body}
-</g>
-${border(W, H)}`;
-
-  return svgDoc({ width: W, height: H, label: 'Animated aurora waves', style: `${style}${starStyle}`, defs, body: svgBody });
-}
-
 // ---------------------------------------------------------------- main
 
 const profile = YAML.parse(await readFile(path.join(root, 'profile.yml'), 'utf8'));
@@ -620,9 +383,7 @@ await mkdir(outDir, { recursive: true });
 
 const jobs = [
   ['banner.svg', banner],
-  ['terminal.svg', terminal],
   ['stack.svg', stack],
-  ['footer.svg', footer],
 ];
 
 for (const [file, make] of jobs) {
