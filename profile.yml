@@ -1,0 +1,49 @@
+# This file controls the words and logos in the animated images on your profile.
+# Edit it on GitHub, commit, and the images in the assets folder rebuild by themselves.
+
+# The big name at the top of the banner.
+name: vmemphis1
+
+# The lines that type themselves out under your name, one after another.
+taglines:
+  - building things for the web
+  - turning ideas into working tools
+  - automating the boring stuff
+  - always learning something new
+
+# The animated terminal window.
+# Each step types a command, then prints the lines under "output".
+# Start an output line with "● " to show a pulsing green dot in front of it.
+terminal:
+  title: vmemphis1 — zsh
+  steps:
+    - run: whoami
+      output:
+        - vmemphis1
+    - run: cat about.txt
+      output:
+        - I build small, useful tools for the web,
+        - with a soft spot for data and automation.
+    - run: ls ./interests
+      output:
+        - web-apps  data  automation  ai  edge-computing
+    - run: echo $STATUS
+      output:
+        - ● open to collaborating on interesting ideas
+
+# The scrolling row of logos. Use the names listed at https://simpleicons.org
+stack:
+  - TypeScript
+  - JavaScript
+  - Python
+  - React
+  - Next.js
+  - Node.js
+  - Tailwind CSS
+  - Cloudflare
+  - Vercel
+  - Supabase
+  - PostgreSQL
+  - Git
+  - GitHub Actions
+  - Claude
